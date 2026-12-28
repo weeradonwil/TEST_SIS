@@ -3,6 +3,9 @@ import sqlite3
 import click
 from flask import current_app, g
 
+# Public, local-only fixtures documented in README.
+DEMO_PASSWORDS = {'admin': 'DemoAdmin!2026', 'manager': 'DemoManager!2026', 'staff': 'DemoStaff!2026'}
+
 SCHEMA = '''
 PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('staff','manager','admin')), employee_id INTEGER REFERENCES employees(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
@@ -13,6 +16,26 @@ CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, order_no TEXT UNIQUE N
 CREATE TABLE IF NOT EXISTS order_items(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE, product_id INTEGER NOT NULL REFERENCES products(id), quantity INTEGER NOT NULL CHECK(quantity>0), unit_price REAL NOT NULL CHECK(unit_price>=0));
 CREATE TABLE IF NOT EXISTS documents(id INTEGER PRIMARY KEY, title TEXT NOT NULL, document_type TEXT NOT NULL, status TEXT NOT NULL, reference TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS activity_logs(id INTEGER PRIMARY KEY, event_id TEXT UNIQUE NOT NULL, timestamp TEXT NOT NULL, source TEXT NOT NULL, interaction_id TEXT, method TEXT NOT NULL, endpoint TEXT NOT NULL, event_type TEXT NOT NULL, status_code INTEGER NOT NULL, actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL, actor_role TEXT, details TEXT);
+CREATE TABLE IF NOT EXISTS quote_requests(id INTEGER PRIMARY KEY, reference TEXT UNIQUE NOT NULL, company TEXT NOT NULL DEFAULT '', contact_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','reviewing','quoted','closed')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS quote_request_items(id INTEGER PRIMARY KEY, quote_request_id INTEGER NOT NULL REFERENCES quote_requests(id) ON DELETE CASCADE, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE RESTRICT, sku_snapshot TEXT NOT NULL, product_name_snapshot TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND 9999), unit_price REAL NOT NULL CHECK(unit_price>=0), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(quote_request_id,product_id));
+CREATE INDEX IF NOT EXISTS idx_quote_requests_status_created ON quote_requests(status,created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_quote_items_request ON quote_request_items(quote_request_id);
+CREATE TABLE IF NOT EXISTS login_sessions(
+    digest TEXT PRIMARY KEY NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_session_expires ON login_sessions(expires);
+CREATE TABLE IF NOT EXISTS request_limits(
+    bucket TEXT PRIMARY KEY NOT NULL, hits INTEGER NOT NULL, expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_limit_expires ON request_limits(expires);
+CREATE TABLE IF NOT EXISTS quote_submissions(
+    fingerprint TEXT PRIMARY KEY NOT NULL,
+    quote_id INTEGER NOT NULL REFERENCES quote_requests(id) ON DELETE CASCADE,
+    expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_submission_expires ON quote_submissions(expires);
 '''
 
 def get_db():
@@ -40,10 +63,14 @@ def init_app(app):
         click.echo('Database initialized.')
     @app.cli.command('seed-db')
     def seed_db_command():
+        if app.config['PRODUCTION']:
+            raise click.ClickException('Demo data is disabled in production.')
         added = seed_db()
         click.echo(f'Sample data checked; {added} additional records added.')
     @app.cli.command('reset-db')
     def reset_db_command():
+        if app.config['PRODUCTION']:
+            raise click.ClickException('Reset is disabled in production.')
         path = app.config['DATABASE']
         if os.path.exists(path):
             os.remove(path)
@@ -51,8 +78,27 @@ def init_app(app):
         seed_db()
         click.echo('Database reset and sample data seeded.')
 
+    @app.cli.command('set-password')
+    @click.argument('username')
+    @click.password_option()
+    def set_password(username, password):
+        from werkzeug.security import generate_password_hash
+        if not 15 <= len(password) <= 256 or password in DEMO_PASSWORDS.values():
+            raise click.ClickException('Use a non-demo password of 15 to 256 characters.')
+        db = get_db()
+        with db:
+            result = db.execute('UPDATE users SET password_hash=? WHERE username=?',
+                                (generate_password_hash(password), username))
+            if not result.rowcount:
+                raise click.ClickException('Unknown account.')
+            db.execute('DELETE FROM login_sessions WHERE user_id IN (SELECT id FROM users WHERE username=?)',
+                       (username,))
+        click.echo('Password changed and sessions revoked.')
+
 def seed_db():
     """Add stable, synthetic demo records once; safe to run more than once."""
+    if current_app.config['PRODUCTION']:
+        raise RuntimeError('Demo data is disabled in production.')
     from werkzeug.security import generate_password_hash
     db = get_db()
     init_db()
@@ -64,9 +110,8 @@ def seed_db():
                    ('อรทัย ใจดี', 'ปฏิบัติการ', 'เจ้าหน้าที่', 'staff@example.test'))
         employee_id = db.execute('SELECT id FROM employees WHERE email=?', ('staff@example.test',)).fetchone()[0]
         db.executemany('INSERT INTO users(username,password_hash,role,employee_id) VALUES (?,?,?,?)', [
-            ('admin', generate_password_hash('DemoAdmin!2026'), 'admin', None),
-            ('manager', generate_password_hash('DemoManager!2026'), 'manager', None),
-            ('staff', generate_password_hash('DemoStaff!2026'), 'staff', employee_id),
+            (role, generate_password_hash(password), role, employee_id if role == 'staff' else None)
+            for role, password in DEMO_PASSWORDS.items()
         ])
         db.executemany('INSERT INTO products(sku,name,category,quantity,price) VALUES (?,?,?,?,?)', [
             ('NS-100','เก้าอี้สำนักงาน','เฟอร์นิเจอร์',24,2500),
@@ -166,6 +211,25 @@ def seed_db():
                    (order_id, first['id'], qty1, first['price']))
         db.execute('INSERT INTO order_items(order_id,product_id,quantity,unit_price) VALUES (?,?,?,?)',
                    (order_id, second['id'], qty2, second['price']))
+        added += 1
+
+    demo_quotes = [
+        ('QT-DEMO-2026-001','บริษัท สายลมดิจิทัล จำกัด','วรินทร์ ทดสอบ','procurement@sailom.example','02-000-3101','ขอราคาเพื่อจัดซื้ออุปกรณ์สำนักงาน','new',[('NS-401',4),('NS-402',8)]),
+        ('QT-DEMO-2026-002','บริษัท บ้านริมน้ำ จำกัด','พิมพ์ใจ ตัวอย่าง','office@baanrimnam.example','02-000-3102','ต้องการใบเสนอราคาสำหรับห้องประชุม','reviewing',[('NS-408',2),('NS-409',10)]),
+        ('QT-DEMO-2026-003','บริษัท นภาเทค จำกัด','ธนา สาธิต','contact@napatech.example','02-000-3104','ขอรายละเอียดราคาสินค้าไอที','quoted',[('NS-411',1),('NS-412',12)]),
+    ]
+    for reference, company, name, email, phone, message, status, quote_items in demo_quotes:
+        if db.execute('SELECT 1 FROM quote_requests WHERE reference=?',(reference,)).fetchone():
+            continue
+        cur=db.execute('INSERT INTO quote_requests(reference,company,contact_name,email,phone,message,status) VALUES (?,?,?,?,?,?,?)',
+                       (reference,company,name,email,phone,message,status))
+        quote_id=cur.lastrowid
+        for sku, quantity in quote_items:
+            product=db.execute('SELECT id,sku,name,price FROM products WHERE sku=?',(sku,)).fetchone()
+            if product:
+                db.execute('INSERT INTO quote_request_items(quote_request_id,product_id,sku_snapshot,product_name_snapshot,quantity,unit_price) VALUES (?,?,?,?,?,?)',
+                           (quote_id,product['id'],product['sku'],product['name'],quantity,product['price']))
+                added += 1
         added += 1
     db.commit()
     return added

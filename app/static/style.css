@@ -50,4 +50,8 @@ body{color:#17263b;background:#f3f6fa;-webkit-font-smoothing:antialiased}
 .live-indicator i{width:7px;height:7px;background:#22a06b;border-radius:50%;box-shadow:0 0 0 3px #22a06b18}
 .live-indicator.is-error{color:#b54747}
 .live-indicator.is-error i{background:#dc4c4c;box-shadow:0 0 0 3px #dc4c4c18}
+.quote-status{display:inline-flex;padding:4px 8px;border-radius:999px;background:#eef3fb;color:#50637e;font-size:10px;font-weight:700;white-space:nowrap}
+.status-new{background:#eaf2ff;color:#2458be}.status-reviewing{background:#fff4d8;color:#8b650c}.status-quoted{background:#e7f5ed;color:#24724c}.status-closed{background:#edf0f4;color:#68778c}
+.status-form{display:flex;align-items:center;gap:6px;margin-top:8px}.status-form .form-select{width:135px;font-size:10px}.status-form .btn{font-size:10px}
+.quote-contact-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.quote-contact-grid div{display:grid;gap:2px}.quote-contact-grid small,.quote-message small{font-size:10px;color:#8290a1}.quote-contact-grid strong{font-size:12px;color:#293a51;overflow-wrap:anywhere}.quote-message{margin-top:20px;padding:13px;border-radius:9px;background:#f7f9fc}.quote-message p{margin:5px 0 0;font-size:12px;color:#4f6076;white-space:pre-wrap}.detail-created{margin-top:12px;color:#6d7c90;font-size:11px}.quote-disclaimer{margin:14px 0 0;color:#8994a4;font-size:10px}
 @media(max-width:800px){.content{padding-top:20px}.panel{padding:16px}.panel-head{align-items:flex-start;flex-wrap:wrap}.search-form{width:100%}.stat-card:hover{transform:none}}

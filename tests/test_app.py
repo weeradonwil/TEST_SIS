@@ -36,3 +36,46 @@ def test_order_detail_shows_order_items(client):
     assert detail.status_code==200
     assert 'เก้าอี้สำนักงาน'.encode() in detail.data
     assert 'จอภาพ 24 นิ้ว'.encode() in detail.data
+def test_public_catalog_and_product_detail(client):
+    home=client.get('/')
+    assert home.status_code==200 and 'แค็ตตาล็อก'.encode() in home.data
+    assert client.get('/catalog').status_code==200
+    assert client.get('/catalog/1').status_code==200
+    assert b'password_hash' not in home.data and b'quote_requests' not in home.data
+def test_quote_request_validates_stock_and_saves(client,app):
+    from app.db import get_db
+    invalid={'csrf_token':token(client),'company':'ตัวอย่าง จำกัด','contact_name':'ผู้ติดต่อทดลอง',
+             'email':'buyer@example.test','phone':'02-000-0000','product_id':'1','quantity':'9999'}
+    response=client.post('/request-quote',data=invalid)
+    assert response.status_code==400
+    invalid['email']='invalid-email'
+    invalid['quantity']='2'
+    response=client.post('/request-quote',data=invalid)
+    assert response.status_code==400
+    with app.app_context():
+        assert get_db().execute('SELECT COUNT(*) FROM quote_requests').fetchone()[0]==3
+    valid={**invalid,'csrf_token':token(client),'email':'buyer@example.test','quantity':'2'}
+    response=client.post('/request-quote',data=valid,follow_redirects=True)
+    assert response.status_code==200 and 'ส่งคำขอเรียบร้อยแล้ว'.encode() in response.data
+    with app.app_context():
+        quote=get_db().execute("SELECT * FROM quote_requests WHERE email='buyer@example.test'").fetchone()
+        assert quote is not None
+        assert get_db().execute('SELECT quantity FROM quote_request_items WHERE quote_request_id=?',(quote['id'],)).fetchone()['quantity']==2
+def test_quote_requests_are_private_and_role_protected(client):
+    assert client.get('/erp/quote-requests',follow_redirects=False).status_code==302
+    login(client,'staff','DemoStaff!2026')
+    assert client.get('/erp/quote-requests').status_code==200
+    from app.db import get_db
+    with client.application.app_context():
+        quote_id=get_db().execute('SELECT id FROM quote_requests LIMIT 1').fetchone()['id']
+    response=client.post('/erp/quote-requests',data={'csrf_token':token(client),'request_id':quote_id,'status':'quoted'})
+    assert response.status_code==403
+def test_manager_can_update_quote_request_status(client,app):
+    from app.db import get_db
+    login(client,'manager','DemoManager!2026')
+    with app.app_context():
+        quote_id=get_db().execute('SELECT id FROM quote_requests LIMIT 1').fetchone()['id']
+    response=client.post('/erp/quote-requests',data={'csrf_token':token(client),'request_id':quote_id,'status':'reviewing'})
+    assert response.status_code==302
+    with app.app_context():
+        assert get_db().execute('SELECT status FROM quote_requests WHERE id=?',(quote_id,)).fetchone()['status']=='reviewing'
