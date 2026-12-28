@@ -4,6 +4,15 @@
 <div class="account-wrap">
   <a href="{{ url_for('accounts.users') }}">← ผู้ใช้และบทบาท</a>
   <h1>{{ title }} {{ user.username if user }}</h1>
+  {% if user and user.state == 'locked' %}
+    <form class="panel account-form lock-panel" method="post" action="{{ url_for('accounts.unlock', user_id=user.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>ล็อกการเข้าสู่ระบบชั่วคราว</h2>
+      <p>กรอกรหัสผิดติดต่อกัน {{ user.failures }} ครั้ง ปลดล็อกอัตโนมัติวันที่ {{ user.unlock_at }} น. (เวลาไทย)</p>
+      <small>ตรวจสอบตัวตนพนักงานก่อนปลดล็อก การปลดล็อกจะล้างจำนวนครั้งที่ผิดเฉพาะบัญชีนี้ ข้อจำกัดของ IP ยังมีผล</small>
+      <button class="btn btn-primary">ปลดล็อกบัญชี</button>
+    </form>
+  {% endif %}
   <form method="post" class="panel account-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if not user %}

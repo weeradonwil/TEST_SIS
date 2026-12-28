@@ -27,7 +27,8 @@ def fingerprint(value):
 
 
 def limit_submissions():
-    limit = {'auth.login': 5, 'accounts.password': 5, 'storefront.request_quote': 10}.get(request.endpoint)
+    # Login has its own rolling IP window and per-account backoff.
+    limit = {'accounts.password': 5, 'storefront.request_quote': 10}.get(request.endpoint)
     if not limit:
         return
     now = int(time.time())

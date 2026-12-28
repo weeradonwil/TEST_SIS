@@ -27,7 +27,10 @@
           <td><strong>{{ row.username }}</strong>{% if row.id == g.actor_id %} · คุณ{% endif %}<small>#{{ row.id }} {{ row.display_name }}</small></td>
           <td data-title="พนักงาน"><div>{{ row.name or 'ยังไม่ได้เชื่อม' }}<small>{{ row.department or '' }}</small></div></td>
           <td data-title="บทบาท">{{ role_names[row.role] }}</td>
-          <td data-title="สถานะ"><span class="state state-{{ row.state }}">{{ account_states[row.state] }}</span></td>
+          <td data-title="สถานะ">
+            <div><span class="state state-{{ row.state }}">{{ account_states[row.state] }}</span>
+            {% if row.state == 'locked' %}<small>ถึง {{ row.unlock_at }} น.</small>{% endif %}</div>
+          </td>
           <td data-title="เข้าล่าสุด (ไทย)">{{ row.last_login or 'ยังไม่มีประวัติ' }}</td>
           <td><a class="btn btn-light" href="{{ url_for('accounts.edit', user_id=row.id) }}" aria-label="จัดการ {{ row.username }}">จัดการ</a></td>
         </tr>

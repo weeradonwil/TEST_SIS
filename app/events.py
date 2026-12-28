@@ -14,7 +14,7 @@ def event_type(status):
     if status == 403:
         return 'permission_denied'
     if status == 429:
-        return 'rate_limited'
+        return g.get('event_type', 'rate_limited')
     if 'event_type' in g:
         return g.event_type
     if status >= 400:
@@ -37,13 +37,16 @@ def record_event(status):
         close_db()
         db = get_db()
         with db:
-            db.execute('''INSERT INTO activity_logs
+            insert = '''INSERT INTO activity_logs
                 (event_id,timestamp,source,interaction_id,method,endpoint,event_type,status_code,actor_id,actor_role,details)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
-                (str(uuid.uuid4()), datetime.now(timezone.utc).isoformat(), 'northstar',
-                 interaction, method, endpoint, event_type(status), status,
-                 g.get('actor_id'), g.get('actor_role'),
-                 json.dumps({'target_user_id': g.target_user_id}) if 'target_user_id' in g else None))
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)'''
+            def write_event(kind, target, actor=None, role=None):
+                db.execute(insert, (str(uuid.uuid4()), datetime.now(timezone.utc).isoformat(),
+                    'northstar', interaction, method, endpoint, kind, status, actor, role,
+                    json.dumps({'target_user_id': target}) if target else None))
+            if 'expired_lock_user_id' in g and status < 500:
+                write_event('account_unlocked', g.expired_lock_user_id)
+            write_event(event_type(status), g.get('target_user_id'), g.get('actor_id'), g.get('actor_role'))
     except sqlite3.Error:
         current_app.logger.error('audit_write_failed interaction=%s event=%s status=%s',
                                  interaction, event_type(status), status)

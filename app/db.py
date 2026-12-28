@@ -37,6 +37,25 @@ CREATE TABLE IF NOT EXISTS request_limits(
     bucket TEXT PRIMARY KEY NOT NULL, hits INTEGER NOT NULL, expires INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_limit_expires ON request_limits(expires);
+CREATE TABLE IF NOT EXISTS login_ip_attempts(
+    id INTEGER PRIMARY KEY, bucket TEXT NOT NULL, attempted_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_login_ip_time ON login_ip_attempts(attempted_at);
+CREATE INDEX IF NOT EXISTS idx_login_ip_bucket ON login_ip_attempts(bucket);
+CREATE TABLE IF NOT EXISTS login_failures(
+    subject TEXT PRIMARY KEY NOT NULL,
+    user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    failures INTEGER NOT NULL CHECK(failures > 0),
+    locked_until REAL NOT NULL DEFAULT 0,
+    updated_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_unknown_logins ON login_failures(updated_at) WHERE user_id IS NULL;
+CREATE TRIGGER IF NOT EXISTS clear_failures_on_password_change
+AFTER UPDATE OF password_hash ON users
+WHEN OLD.password_hash != NEW.password_hash
+BEGIN
+    DELETE FROM login_failures WHERE user_id=NEW.id;
+END;
 CREATE TABLE IF NOT EXISTS quote_submissions(
     fingerprint TEXT PRIMARY KEY NOT NULL,
     quote_id INTEGER NOT NULL REFERENCES quote_requests(id) ON DELETE CASCADE,

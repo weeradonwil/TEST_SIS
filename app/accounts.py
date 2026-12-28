@@ -11,18 +11,21 @@ from .validation import positive_id, query_text, valid_text
 
 bp = Blueprint('accounts', __name__)
 ROLE_NAMES = {'staff': 'พนักงาน', 'manager': 'ผู้จัดการ', 'admin': 'ผู้ดูแลระบบ'}
-STATES = {'active': 'ใช้งาน', 'pending': 'รอเปลี่ยนรหัส', 'expired': 'รหัสหมดอายุ',
+STATES = {'active': 'ใช้งาน', 'locked': 'ล็อกชั่วคราว', 'pending': 'รอเปลี่ยนรหัส', 'expired': 'รหัสหมดอายุ',
           'disabled': 'ปิดบัญชี', 'inactive': 'พนักงานไม่ทำงานแล้ว'}
 ACCOUNT = """
     SELECT u.id, u.username, u.role, u.employee_id, u.display_name, u.is_active,
            datetime(u.last_login_at, '+7 hours') AS last_login, e.name, e.email,
-           e.department, e.title, e.status AS employee_status,
+           e.department, e.title, e.status AS employee_status, f.failures,
+           datetime(f.locked_until, 'unixepoch', '+7 hours') AS unlock_at,
            CASE WHEN u.is_active=0 THEN 'disabled'
                 WHEN e.status='inactive' THEN 'inactive'
                 WHEN u.temporary_until<=unixepoch() THEN 'expired'
+                WHEN f.locked_until>(julianday('now')-2440587.5)*86400 THEN 'locked'
                 WHEN u.temporary_until IS NOT NULL THEN 'pending'
                 ELSE 'active' END AS state
     FROM users u LEFT JOIN employees e ON e.id=u.employee_id
+    LEFT JOIN login_failures f ON f.user_id=u.id
 """
 
 
@@ -167,6 +170,22 @@ def edit(user_id):
         flash('เชื่อมบัญชีแล้ว กรุณาเข้าสู่ระบบอีกครั้ง', 'success')
         return redirect(url_for('auth.login'))
     flash('บันทึกบัญชีแล้ว', 'success')
+    return redirect(url_for('accounts.users'))
+
+
+@bp.post('/users/<int:user_id>/unlock')
+@roles_required('admin')
+def unlock(user_id):
+    db = get_db()
+    with db:
+        begin_account_change(db)
+        user = account(user_id)
+        if user['state'] != 'locked':
+            abort(409)
+        db.execute('DELETE FROM login_failures WHERE user_id=?', (user_id,))
+    g.event_type = 'admin_unlock'
+    g.target_user_id = user_id
+    flash('ปลดล็อกและล้างจำนวนครั้งที่ผิดแล้ว ข้อจำกัดของเครือข่ายยังมีผลตามเดิม', 'success')
     return redirect(url_for('accounts.users'))
 
 

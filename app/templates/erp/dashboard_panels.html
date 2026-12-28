@@ -1,0 +1,149 @@
+{% macro money(amount) %}฿{{ '{:,.2f}'.format(amount) }}{% endmacro %}
+{% macro symbol(key) %}
+  {% set paths = {
+    'sales':'M3 18l6-6 4 4 8-10 M14 6h7v7',
+    'orders':'M4 5h16l1 16H3z M8 9V6a4 4 0 1 1 8 0v3',
+    'clock':'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l4 2',
+    'quotes':'M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h4',
+    'stock':'M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M8 5l9 5',
+    'next':'M9 6l6 6-6 6',
+    'bell':'M4 18h16l-2-4V9a6 6 0 0 0-12 0v5z M10 21h4 M12 2v1'
+  } %}
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ paths[key] }}"/></svg>
+{% endmacro %}
+{% macro kpi(key, name, value, note, icon) %}
+  <article class="dash-panel kpi kpi-{{ icon }}">
+    <h2><span class="dash-icon">{{ symbol(icon) }}</span>{{ name }}</h2>
+    <strong data-metric="{{ key }}">{{ value }}</strong>
+    <small>{{ note }}</small>
+  </article>
+{% endmacro %}
+<div id="dashboardPanels" data-updated="{{ d.updated }}" data-period="{{ d.period }}">
+  <div class="kpi-grid">
+    {{ kpi('sales', 'ยอดขายสำเร็จ', money(d.sales), 'สะสมจาก {:,} คำสั่งซื้อ'.format(d.completed_orders), 'sales') }}
+    {{ kpi('orders', 'คำสั่งซื้อทั้งหมด', '{:,}'.format(d.orders), 'รวมทุกสถานะ', 'orders') }}
+    {{ kpi('pending_orders', 'รอดำเนินการ', '{:,}'.format(d.pending_orders), 'คำสั่งซื้อที่รอรับเรื่อง', 'clock') }}
+    {{ kpi('pending_quotes', 'ใบเสนอราคาค้าง', '{:,}'.format(d.pending_quotes), 'ใหม่และกำลังตรวจสอบ', 'quotes') }}
+    {{ kpi('low_stock', 'สินค้าใกล้หมด', '{:,}'.format(d.low_stock), 'คงเหลือไม่เกิน {} ชิ้น'.format(d.threshold), 'stock') }}
+  </div>
+  <div class="dash-grid">
+    <section class="dash-panel sales-panel" id="salesOverview">
+      <div class="dash-row">
+        <h2>ภาพรวมยอดขาย</h2>
+        <nav class="dash-periods" aria-label="ช่วงเวลาของกราฟยอดขาย">
+          {% for key,label in periods.items() %}
+          <a href="{{ url_for('erp.dashboard', period=key) }}#salesOverview" data-period="{{ key }}" {% if d.period==key %}aria-current="true"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+      <div class="sales-caption">
+        <strong>{{ money(period_sales) }}</strong>
+        <span>{{ 'รายวัน' if d.period.endswith('d') else 'รายเดือน' }} · ตามวันที่สร้างคำสั่งซื้อที่สำเร็จ</span>
+      </div>
+      {% if has_sales %}
+      <div class="plot" data-range="{{ d.period }}">
+        <div class="y-axis" aria-hidden="true">{% for tick in ticks %}<span>{{ tick }}</span>{% endfor %}</div>
+        <div class="plot-lines">
+          {% for tick in ticks %}<i></i>{% endfor %}
+          <svg class="trend" viewBox="0 0 {{ points|length * 100 }} 160" preserveAspectRatio="none" role="img" aria-label="ยอดขายสำเร็จ {{ periods[d.period] }} หน่วยบาท">
+            <defs><linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2563eb" stop-opacity=".25"/><stop offset="100%" stop-color="#2563eb" stop-opacity=".025"/>
+            </linearGradient></defs>
+            {% set coords %}{% for x,y in points %}{{ x }},{{ y }} {% endfor %}{% endset %}
+            <polygon points="50,160 {{ coords }}{{ points[-1][0] }},160" fill="url(#salesFill)"/>
+            <polyline points="{{ coords }}" fill="none" stroke="#2563eb" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <div class="plot-zones">
+            {% for p in d.series %}
+              <div tabindex="0" class="plot-zone" aria-label="{{ p.label }} {{ money(p.total) }}" data-y="{{ points[loop.index0][1] }}">
+                <span class="plot-dot"></span>
+                <span class="plot-tip">{{ p.label }}<b>{{ money(p.total) }}</b>{{ p.count }} คำสั่งซื้อ</span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="x-axis" aria-hidden="true">
+          {% for p in d.series %}<span>{{ p.label if d.period=='7d' else p.tick }}</span>{% endfor %}
+        </div>
+      </div>
+      <p class="plot-range">{{ d.series[0].label }} – {{ d.series[-1].label }} · เวลาไทย</p>
+      {% else %}
+      <p class="dash-empty">ยังไม่มีคำสั่งซื้อสำเร็จในช่วง {{ periods[d.period] }} นี้</p>
+      {% endif %}
+    </section>
+    <section class="dash-panel status-panel">
+      <h2>สถานะคำสั่งซื้อ</h2>
+      <p>สัดส่วนจากคำสั่งซื้อทั้งหมด</p>
+      <div class="distribution">
+        <div class="donut">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="50" stroke="#edf1f7"/>
+            {% set offset = namespace(value=0) %}
+            {% for key, count in d.statuses.items() if count %}
+              {% set share = 100 * count / d.orders %}
+              <circle cx="60" cy="60" r="50" class="tone-{{ key }}" pathLength="100" stroke="currentColor"
+                stroke-dasharray="{{ share }} {{ 100-share }}" stroke-dashoffset="{{ -offset.value }}">
+                <title>{{ statuses[key] }} {{ count }} รายการ</title>
+              </circle>
+              {% set offset.value = offset.value + share %}
+            {% endfor %}
+          </svg>
+          <div><strong>{{ '{:,}'.format(d.orders) }}</strong><span>คำสั่งซื้อ</span></div>
+        </div>
+        <ul class="dash-legend">
+          {% for key, count in d.statuses.items() %}
+          <li><i class="tone-{{ key }}"></i>{{ statuses[key] }}<b>{{ count }}</b><span>{{ '%.1f'|format(100 * count / d.orders if d.orders else 0) }}%</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+    <section class="dash-panel orders-panel">
+      <div class="dash-row"><h2>คำสั่งซื้อล่าสุด</h2><a href="{{ url_for('erp.listing', section='orders') }}">ดูทั้งหมด →</a></div>
+      {% if d.recent %}
+      <table class="dash-orders">
+        <thead><tr><th>เลขที่คำสั่งซื้อ</th><th>ลูกค้า</th><th>สถานะ</th><th>ยอดรวม</th></tr></thead>
+        <tbody>
+        {% for order in d.recent %}
+          <tr>
+            <td><a href="{{ url_for('erp.order_detail', item_id=order.id) }}">{{ order.order_no }}</a><small>{{ order.local_date }}</small></td>
+            <td>{{ order.customer_name }}</td>
+            <td><span class="order-chip tone-{{ order.status }}"><i></i>{{ statuses[order.status] }}</span></td>
+            <td>{{ money(order.total) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p class="dash-empty">ยังไม่มีคำสั่งซื้อ</p>{% endif %}
+    </section>
+    <section class="dash-panel alert-panel">
+      <h2>{{ symbol('bell') }}การแจ้งเตือน</h2>
+      {% for key, label, total, rows in [('stock', 'สินค้าใกล้หมด', d.low_stock, d.stock_alerts), ('quotes', 'คำขอใบเสนอราคาที่รอตรวจสอบ', d.pending_quotes, d.quote_alerts)] %}
+      <details class="kpi-{{ key }}" id="alerts-{{ key }}">
+        <summary>
+          <span class="dash-icon">{{ symbol(key) }}</span>
+          <span>{{ label }}<small>{% if rows %}{{ rows[0].name ~ ' · เหลือ ' ~ rows[0].quantity ~ ' ชิ้น' if key=='stock' else rows[0].reference ~ ' · ' ~ (rows[0].company or 'ลูกค้าทั่วไป') }}{% else %}ไม่มีรายการค้าง{% endif %}</small></span>
+          <b>{{ total }}</b>{{ symbol('next') }}
+        </summary>
+        <div class="alert-links">
+        {% for row in rows %}
+          {% if key == 'stock' %}
+          <a href="{{ url_for('erp.edit', section='products', item_id=row.id) }}">{{ row.sku }} · {{ row.name }} <strong>{{ row.quantity }} ชิ้น</strong></a>
+          {% else %}
+          <a href="{{ url_for('erp.quote_request_detail', request_id=row.id) }}">{{ row.reference }} <strong>{{ 'ใหม่' if row.status=='new' else 'กำลังตรวจสอบ' }}</strong></a>
+          {% endif %}
+        {% endfor %}
+          <a href="{{ url_for('erp.listing',section='products') if key=='stock' else url_for('erp.quote_requests') }}">{{ 'เปิดคลังสินค้า' if key=='stock' else 'เปิดรายการคำขอ' }} →</a>
+        </div>
+      </details>
+      {% endfor %}
+      {% if d.activity is defined %}
+      <div class="dash-row activity-head"><h3>กิจกรรมล่าสุด</h3><a href="{{ url_for('erp.listing', section='activity') }}">ดูทั้งหมด →</a></div>
+      <ul class="activity-list">
+      {% for entry in d.activity %}
+        <li><span>{{ entry.username or 'ผู้เยี่ยมชม' }} · {{ events[entry.event_type] }}</span><time>{{ entry.local_time }}</time></li>
+      {% else %}<li>ยังไม่มีกิจกรรม</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+  </div>
+</div>

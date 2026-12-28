@@ -1,1 +1,25 @@
-{% extends 'base.html' %}{% set title='ภาพรวม' %}{% block content %}<div class="page-heading"><div><span class="eyebrow">ภาพรวมองค์กร</span><h1>สวัสดี {{ g.display_name }}</h1><p class="muted">สรุปจากข้อมูลในฐานข้อมูล <span class="sample-pill">ข้อมูลตัวอย่าง</span></p></div><span class="live-indicator" id="dashboardLive"><i></i> อัปเดตอัตโนมัติทุก 30 วินาที</span></div><div class="row g-3 mb-4">{% for key,label,icon in [('employees','พนักงาน','♙'),('products','สินค้าในคลัง','▣'),('customers','ลูกค้า','◎'),('orders','คำสั่งซื้อทั้งหมด','⇄'),('quote_requests','คำขอใบเสนอราคา','▤'),('sales','ยอดคำสั่งซื้อสำเร็จ','฿')] %}<div class="col-6 col-xl"><div class="stat-card"><span class="stat-icon">{{ icon }}</span><div class="stat-label">{{ label }}</div><div class="stat-value" data-metric="{{ key }}">{% if key=='sales' %}฿{{ '%.2f'|format(counts[key]) }}{% else %}{{ counts[key] }}{% endif %}</div><small>{% if key=='sales' %}<span data-metric-sub="completed_orders">{{ counts.completed_orders }}</span> รายการที่สำเร็จ{% else %}รายการในระบบ{% endif %}</small></div></div>{% endfor %}</div><section class="panel"><div class="panel-head"><div><h2>คำสั่งซื้อล่าสุด</h2><p>รายการที่บันทึกไว้ในระบบ</p></div><a class="btn btn-sm btn-light" href="{{ url_for('erp.listing',section='orders') }}">ดูทั้งหมด →</a></div>{% if recent %}<div class="table-responsive"><table class="table"><thead><tr><th>เลขที่คำสั่งซื้อ</th><th>สถานะ</th><th>ยอดรวม</th><th>วันที่สร้าง</th></tr></thead><tbody id="recentOrders">{% for row in recent %}<tr><td><strong>{{ row.order_no }}</strong></td><td><span class="badge text-bg-light">{{ row.status }}</span></td><td>฿{{ '%.2f'|format(row.total) }}</td><td>{{ row.created_at }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state">ยังไม่มีคำสั่งซื้อ</div>{% endif %}</section>{% endblock %}
+{% extends 'base.html' %}
+{% set title = 'ภาพรวม' %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+<script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
+{% endblock %}
+{% block content %}
+<section class="dashboard" data-metrics="{{ url_for('erp.dashboard_metrics') }}">
+  <header class="dash-header">
+    <div>
+      <h1>ภาพรวมธุรกิจ <span class="sample-pill">ข้อมูลตัวอย่าง</span></h1>
+      <p>สวัสดี {{ g.display_name }} · สรุปข้อมูลคำสั่งซื้อและงานที่ต้องติดตาม</p>
+    </div>
+    <div class="refresh-tools">
+      <span id="dashboardLive" role="status">อัปเดต {{ d.updated }} น. · ทุก 30 วินาที</span>
+      <button id="refreshDash" type="button" aria-label="รีเฟรชข้อมูล" title="รีเฟรชข้อมูล">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 10a8.5 8.5 0 1 0-.5 6 M20 4v6h-6"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  {% include 'erp/dashboard_panels.html' %}
+</section>
+{% endblock %}

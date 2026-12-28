@@ -2,29 +2,26 @@ import sqlite3
 from .validation import positive_id, query_text, validate
 from flask import Blueprint, g, render_template, request, redirect, url_for, session, abort, flash, jsonify
 from .db import get_db
+from .dashboard import chart_context, dashboard_data
 from .permissions import login_required, roles_required
 bp=Blueprint('erp',__name__)
 TABLES={'employees':('พนักงาน',['name','department','title','email','status']),'products':('สินค้า',['sku','name','category','quantity','price']),'customers':('ลูกค้า',['name','email','phone','company']),'orders':('คำสั่งซื้อ',['order_no','customer_id','status','total'])}
+
 @bp.get('/dashboard')
 @login_required
 def dashboard():
-    db=get_db(); counts={k:db.execute('SELECT COUNT(*) FROM '+k).fetchone()[0] for k in ('employees','products','customers','orders','quote_requests')}
-    counts['sales']=db.execute("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='completed'").fetchone()[0]
-    counts['completed_orders']=db.execute("SELECT COUNT(*) FROM orders WHERE status='completed'").fetchone()[0]
-    recent=db.execute('SELECT order_no,status,total,created_at FROM orders ORDER BY id DESC LIMIT 5').fetchall()
-    return render_template('dashboard.html',counts=counts,recent=recent)
+    return render_template('dashboard.html', **chart_context(dashboard_data()))
+
+
 @bp.get('/dashboard/metrics')
 @login_required
 def dashboard_metrics():
-    db=get_db()
-    counts={key:db.execute('SELECT COUNT(*) FROM '+table).fetchone()[0]
-            for key,table in [('employees','employees'),('products','products'),('customers','customers'),('orders','orders'),('quote_requests','quote_requests')]}
-    completed=db.execute("SELECT COUNT(*),COALESCE(SUM(total),0) FROM orders WHERE status='completed'").fetchone()
-    counts['sales']=completed[1]
-    counts['completed_orders']=completed[0]
-    recent=db.execute('SELECT order_no,status,total,created_at FROM orders ORDER BY id DESC LIMIT 5').fetchall()
-    counts['recent']=[dict(row) for row in recent]
-    return jsonify(counts)
+    data = dashboard_data()
+    if request.args.get('fragment') == '1':
+        return render_template('erp/dashboard_panels.html', **chart_context(data))
+    return jsonify(data)
+
+
 @bp.route('/erp/quote-requests',methods=['GET','POST'])
 @login_required
 def quote_requests():

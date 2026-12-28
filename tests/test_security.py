@@ -90,8 +90,9 @@ def test_login_failures_and_throttle(client):
                for r in responses)
     for _ in range(3):
         assert sign_in(client, password='invalid').status_code == 401
-    limited = sign_in(client)
-    assert limited.status_code == 429 and int(limited.headers['Retry-After']) > 0
+    limited = sign_in(client, password='invalid')
+    assert limited.status_code == 429 and int(limited.headers['Retry-After']) == 60
+    assert sign_in(client).status_code == 429
     assert client.get('/dashboard').status_code == 302
 
 

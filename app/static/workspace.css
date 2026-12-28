@@ -82,6 +82,15 @@
 .state-active { color:#056449; background:#daf6eb; }
 .state-pending { color:#975500; background:#fff4d9; }
 .state-expired,.state-inactive { color:#ad293d; background:#fff0f1; }
+.state-locked { background:#fff2dd; color:#944500; }
+.account-form.lock-panel { border-left:4px solid #eca02e; }
+.login-wait { margin:0 0 20px; padding:18px; border-radius:14px; border:1px solid #f4d8a8; background:#fffbf2; color:#774311; text-align:center; }
+.login-wait h2 { margin:0; font-size:17px; font-weight:650; }
+.login-wait p { margin:6px 0 0; font-size:14px; }
+.login-wait strong { display:block; color:var(--navy); font-variant-numeric:tabular-nums; font-size:32px; line-height:1.6; }
+.login-wait a,.login-wait small { display:block; font-size:13px; }
+.login-wait a { margin-top:10px; color:#235ad1; }
+.login-card :disabled { opacity:.58; cursor:not-allowed; }
 @media (max-width:1050px) {
   .crumb { display:none; }
 }

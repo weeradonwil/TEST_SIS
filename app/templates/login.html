@@ -1,1 +1,49 @@
-{% extends 'base.html' %}{% set title='เข้าสู่ระบบพนักงาน' %}{% block content %}<a class="btn btn-primary" href="{{ url_for('erp.dashboard') }}">กลับสู่ระบบ ERP</a>{% endblock %}{% block public %}<main class="login-wrap"><section class="login-card"><div class="brand mb-5">{{ brand() }}</div><span class="eyebrow">ระบบบริหารจัดการองค์กร</span><h1>{{ 'ยินดีต้อนรับ' if landing else 'เข้าสู่ระบบ' }}</h1><p class="muted">ระบบ ERP ตัวอย่างสำหรับการเรียนรู้และสาธิต</p>{% with messages=get_flashed_messages(with_categories=true) %}{% for cat,msg in messages %}<div class="alert alert-{{ cat }}">{{ msg }}</div>{% endfor %}{% endwith %}<form method="post" action="{{ url_for('auth.login') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="form-label" for="username">ชื่อผู้ใช้</label><input id="username" class="form-control mb-3" name="username" required autocomplete="username"><label class="form-label" for="password">รหัสผ่าน</label><input id="password" class="form-control mb-4" type="password" name="password" required autocomplete="current-password"><button class="btn btn-primary w-100 py-2">เข้าสู่ระบบ</button></form><a class="login-shop" href="{{ url_for('storefront.catalog') }}">← กลับไปหน้าสินค้า</a></section><div class="login-aside"><div class="orb"></div><span class="eyebrow">NORTHSTAR ERP · DEMO</span><h2>จัดการงานสำคัญ<br>ได้ในที่เดียว</h2><p>ภาพรวมพนักงาน คลังสินค้า ลูกค้า และคำสั่งซื้อ สำหรับบริษัทจำลอง</p><span class="sample-pill">ข้อมูลตัวอย่าง</span></div></main>{% endblock %}
+{% extends 'base.html' %}
+{% set title='เข้าสู่ระบบพนักงาน' %}
+{% block head_extra %}
+  {% if retry_after %}<script defer src="{{ url_for('static',filename='login-wait.js') }}"></script>{% endif %}
+{% endblock %}
+{% block content %}
+  {% if retry_after %}{{ wait_message() }}{% endif %}
+  <a class="btn btn-primary" href="{{ url_for('erp.dashboard') }}">กลับสู่ระบบ ERP</a>
+{% endblock %}
+{% macro wait_message() %}
+  <section class="login-wait" data-seconds="{{ retry_after }}" data-url="{{ url_for('auth.login') }}">
+    <h2>{{ 'เครือข่ายนี้ส่งคำขอถี่เกินไป' if ip_block else 'ระงับการเข้าสู่ระบบชั่วคราว' }}</h2>
+    <p>{{ 'โปรดรอก่อนเข้าสู่ระบบจากเครือข่ายนี้อีกครั้ง' if ip_block else 'มีการเข้าสู่ระบบไม่สำเร็จหลายครั้ง โปรดลองอีกครั้งใน' }}</p>
+    <strong role="timer" aria-label="เวลาที่เหลือ">{{ '%02d:%02d'|format(retry_after // 60, retry_after % 60) }}</strong>
+    <small>เมื่อครบเวลา ระบบจะเปิดหน้าเข้าสู่ระบบอีกครั้ง</small>
+    {% if not ip_block %}<a href="{{ url_for('auth.login') }}">ใช้บัญชีอื่น หรือเข้าสู่ระบบหลัง Admin ปลดล็อก</a>{% endif %}
+    <noscript><a href="{{ url_for('auth.login') }}">เปิดหน้าเข้าสู่ระบบเมื่อครบเวลา</a></noscript>
+  </section>
+{% endmacro %}
+{% block public %}
+<main class="login-wrap">
+  <section class="login-card">
+    <div class="brand mb-5">{{ brand() }}</div>
+    <span class="eyebrow">ระบบบริหารจัดการองค์กร</span>
+    <h1>เข้าสู่ระบบ</h1>
+    <p class="muted">ระบบ ERP ตัวอย่างสำหรับการเรียนรู้และสาธิต</p>
+    {% for cat,msg in get_flashed_messages(with_categories=true) %}
+      <div class="alert alert-{{ cat }}" role="alert">{{ msg }}</div>
+    {% endfor %}
+    {% if retry_after %}{{ wait_message() }}{% endif %}
+    <form method="post" action="{{ url_for('auth.login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="form-label" for="username">ชื่อผู้ใช้</label>
+      <input id="username" class="form-control mb-3" name="username" required autocomplete="username" {% if retry_after %}disabled{% endif %}>
+      <label class="form-label" for="password">รหัสผ่าน</label>
+      <input id="password" class="form-control mb-4" type="password" name="password" required autocomplete="current-password" {% if retry_after %}disabled{% endif %}>
+      <button class="btn btn-primary w-100 py-2" {% if retry_after %}disabled{% endif %}>เข้าสู่ระบบ</button>
+    </form>
+    <a class="login-shop" href="{{ url_for('storefront.catalog') }}">← กลับไปหน้าสินค้า</a>
+  </section>
+  <div class="login-aside">
+    <div class="orb"></div>
+    <span class="eyebrow">NORTHSTAR ERP · DEMO</span>
+    <h2>จัดการงานสำคัญ<br>ได้ในที่เดียว</h2>
+    <p>ภาพรวมพนักงาน คลังสินค้า ลูกค้า และคำสั่งซื้อ สำหรับบริษัทจำลอง</p>
+    <span class="sample-pill">ข้อมูลตัวอย่าง</span>
+  </div>
+</main>
+{% endblock %}
