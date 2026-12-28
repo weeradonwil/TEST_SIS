@@ -1,6 +1,6 @@
 # Northstar ERP
 
-เว็บ ERP ตัวอย่างสำหรับบริษัทสมมติ ใช้ข้อมูลสังเคราะห์ทั้งหมด พัฒนาด้วย Python, Flask, SQLite, Bootstrap และ JavaScript
+เว็บ ERP พัฒนาด้วย Python, Flask, SQLite, Bootstrap และ JavaScript
 
 ## ติดตั้งและรันบน Windows
 
