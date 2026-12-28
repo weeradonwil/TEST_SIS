@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-heading account-heading">
+  <div><span class="eyebrow">ระบบ</span><h1>{{ title }}</h1><p class="muted">จัดการสิทธิ์เข้าใช้ ERP ของพนักงาน</p></div>
+  <a class="btn btn-primary" href="{{ url_for('accounts.create') }}">＋ สร้างบัญชี</a>
+</div>
+<section class="panel accounts">
+  <form class="account-filter" method="get">
+    <input class="form-control" name="q" value="{{ q }}" maxlength="100" placeholder="ค้นหาชื่อผู้ใช้หรือพนักงาน" aria-label="ค้นหาบัญชี">
+    <select class="form-select" name="role" aria-label="บทบาท">
+      <option value="">ทุกบทบาท</option>
+      {% for key,label in role_names.items() %}<option value="{{ key }}" {{ 'selected' if role==key }}>{{ label }}</option>{% endfor %}
+    </select>
+    <select class="form-select" name="status" aria-label="สถานะ">
+      <option value="">ทุกสถานะ</option>
+      {% for key,label in account_states.items() %}<option value="{{ key }}" {{ 'selected' if status==key }}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-light">ค้นหา</button>
+    {% if q or role or status %}<a href="{{ url_for('accounts.users') }}">ล้างตัวกรอง</a>{% endif %}
+  </form>
+  <div class="table-responsive">
+    <table class="table account-table">
+      <thead><tr><th>บัญชี</th><th>พนักงาน</th><th>บทบาท</th><th>สถานะ</th><th>เข้าสู่ระบบล่าสุด (เวลาไทย)</th><th>จัดการ</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><strong>{{ row.username }}</strong>{% if row.id == g.actor_id %} · คุณ{% endif %}<small>#{{ row.id }} {{ row.display_name }}</small></td>
+          <td data-title="พนักงาน"><div>{{ row.name or 'ยังไม่ได้เชื่อม' }}<small>{{ row.department or '' }}</small></div></td>
+          <td data-title="บทบาท">{{ role_names[row.role] }}</td>
+          <td data-title="สถานะ"><span class="state state-{{ row.state }}">{{ account_states[row.state] }}</span></td>
+          <td data-title="เข้าล่าสุด (ไทย)">{{ row.last_login or 'ยังไม่มีประวัติ' }}</td>
+          <td><a class="btn btn-light" href="{{ url_for('accounts.edit', user_id=row.id) }}" aria-label="จัดการ {{ row.username }}">จัดการ</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="empty-state">ไม่พบบัญชีที่ตรงกับตัวกรอง</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="account-pages" aria-label="หน้ารายชื่อผู้ใช้">
+    <span>{{ total }} บัญชี · หน้า {{ page }} / {{ pages }}</span>
+    {% if page>1 %}<a href="{{ url_for('accounts.users',q=q,role=role,status=status,page=page-1) }}">ก่อนหน้า</a>{% endif %}
+    {% if page<pages %}<a href="{{ url_for('accounts.users',q=q,role=role,status=status,page=page+1) }}">ถัดไป</a>{% endif %}
+  </nav>
+</section>
+{% endblock %}

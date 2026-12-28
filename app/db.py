@@ -1,10 +1,17 @@
 import os
+import re
 import sqlite3
 import click
 from flask import current_app, g
+from werkzeug.security import generate_password_hash
 
 # Public, local-only fixtures documented in README.
 DEMO_PASSWORDS = {'admin': 'DemoAdmin!2026', 'manager': 'DemoManager!2026', 'staff': 'DemoStaff!2026'}
+USERNAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{2,63}')
+
+
+def valid_password(password):
+    return 15 <= len(password) <= 256 and bool(password.strip()) and password not in DEMO_PASSWORDS.values()
 
 SCHEMA = '''
 PRAGMA foreign_keys=ON;
@@ -53,7 +60,19 @@ def close_db(error=None):
 def init_db():
     db = get_db()
     db.executescript(SCHEMA)
-    db.commit()
+    # Apply the same additive migration to new and existing databases.
+    columns = {
+        'is_active': 'INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1))',
+        'display_name': "TEXT NOT NULL DEFAULT ''",
+        'last_login_at': 'TEXT',
+        'temporary_until': 'INTEGER',  # NULL for a permanent password, otherwise Unix expiry.
+    }
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        existing = {row['name'] for row in db.execute('PRAGMA table_info(users)')}
+        for name, definition in columns.items():
+            if name not in existing:
+                db.execute(f'ALTER TABLE users ADD COLUMN {name} {definition}')
 
 def init_app(app):
     app.teardown_appcontext(close_db)
@@ -78,16 +97,32 @@ def init_app(app):
         seed_db()
         click.echo('Database reset and sample data seeded.')
 
+    @app.cli.command('create-admin')
+    @click.argument('username')
+    @click.password_option()
+    def create_admin(username, password):
+        """Create the initial administrator on a fresh installation."""
+        if not USERNAME.fullmatch(username) or not valid_password(password):
+            raise click.ClickException('Invalid username or password. See README.')
+        db = get_db()
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            if db.execute("SELECT 1 FROM users WHERE role='admin' OR username=? COLLATE NOCASE",
+                          (username,)).fetchone():
+                raise click.ClickException('Administrator or username already exists.')
+            db.execute("INSERT INTO users(username,password_hash,role) VALUES (?,?,'admin')",
+                       (username, generate_password_hash(password)))
+        click.echo('Initial administrator created.')
+
     @app.cli.command('set-password')
     @click.argument('username')
     @click.password_option()
     def set_password(username, password):
-        from werkzeug.security import generate_password_hash
-        if not 15 <= len(password) <= 256 or password in DEMO_PASSWORDS.values():
+        if not valid_password(password):
             raise click.ClickException('Use a non-demo password of 15 to 256 characters.')
         db = get_db()
         with db:
-            result = db.execute('UPDATE users SET password_hash=? WHERE username=?',
+            result = db.execute('UPDATE users SET password_hash=?, temporary_until=NULL WHERE username=?',
                                 (generate_password_hash(password), username))
             if not result.rowcount:
                 raise click.ClickException('Unknown account.')
@@ -99,7 +134,6 @@ def seed_db():
     """Add stable, synthetic demo records once; safe to run more than once."""
     if current_app.config['PRODUCTION']:
         raise RuntimeError('Demo data is disabled in production.')
-    from werkzeug.security import generate_password_hash
     db = get_db()
     init_db()
     added = 0

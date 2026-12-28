@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="account-wrap panel account-form">
+  <span class="eyebrow">ออกให้แล้ว · ใช้ได้ 24 ชั่วโมง</span>
+  <h1>รหัสชั่วคราวของ {{ username }}</h1>
+  <code id="temporaryPassword">{{ temporary }}</code>
+  <p>รหัสจะแสดงเฉพาะหน้านี้ ส่งให้เจ้าของบัญชีเป็นการส่วนตัว แล้วให้เข้าสู่ระบบเพื่อตั้งรหัสผ่านใหม่ หากไม่ได้เก็บรหัสไว้ ให้รีเซ็ตจากหน้าจัดการบัญชี</p>
+  <a class="btn btn-primary" href="{{ url_for('accounts.users') }}">กลับไปรายชื่อผู้ใช้</a>
+</section>
+{% endblock %}

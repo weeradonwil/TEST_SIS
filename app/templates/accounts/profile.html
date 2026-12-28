@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="account-wrap">
+  <span class="eyebrow">บัญชีของฉัน</span><h1>{{ title }}</h1>
+  <form method="post" class="panel account-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><strong>{{ user.username }}</strong> · {{ role_names[user.role] }}</div>
+    <label>ชื่อที่แสดง
+      <input class="form-control" name="display_name" required maxlength="60" value="{{ request.form.get('display_name',user.display_name or g.display_name) }}">
+      <small>ใช้บนแถบเมนูและหน้าภาพรวม ชื่อในทะเบียนพนักงานยังคงเดิม</small>
+    </label>
+    <button class="btn btn-primary">บันทึกชื่อที่แสดง</button>
+    <a href="{{ url_for('accounts.password') }}">เปลี่ยนรหัสผ่าน →</a>
+  </form>
+  <section class="panel account-form">
+    <h2>ทะเบียนพนักงาน</h2>
+    {% if user.employee_id %}
+      <dl>{% for label,value in [('ชื่อ',user.name),('แผนก',user.department),('ตำแหน่ง',user.title),('อีเมล',user.email)] %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+    {% else %}
+      <p class="muted">บัญชีนี้ยังไม่ได้เชื่อมกับทะเบียนพนักงาน ติดต่อผู้ดูแลระบบเพื่อเชื่อมบัญชี</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

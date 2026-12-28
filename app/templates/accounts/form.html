@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set own = user and user.id == g.actor_id %}
+<div class="account-wrap">
+  <a href="{{ url_for('accounts.users') }}">← ผู้ใช้และบทบาท</a>
+  <h1>{{ title }} {{ user.username if user }}</h1>
+  <form method="post" class="panel account-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if not user %}
+      <label>ชื่อผู้ใช้
+        <input class="form-control" name="username" autocomplete="off" value="{{ request.form.get('username','') }}" minlength="3" maxlength="64" required>
+        <small>ใช้ตัวอักษรอังกฤษหรือตัวเลขขึ้นต้น ความยาว 3–64 ตัว ใช้จุด ขีดกลาง และขีดล่างได้</small>
+      </label>
+    {% endif %}
+    {% if user and user.employee_id %}
+      <div>พนักงานที่เชื่อมไว้ <strong>{{ user.name }} · {{ user.department }}</strong></div>
+      {% if user.employee_status=='inactive' %}<p class="muted">พนักงานมีสถานะ inactive จึงเข้าสู่ระบบไม่ได้แม้เปิดบัญชีไว้</p>{% endif %}
+    {% else %}
+      <label>พนักงาน
+        <select class="form-select" name="employee_id" {{ 'required' if not user }}>
+          <option value="">{{ 'ยังไม่เชื่อมพนักงาน' if user else 'เลือกพนักงาน' }}</option>
+          {% for e in employees %}<option value="{{ e.id }}" {{ 'selected' if request.form.get('employee_id')==e.id|string }}>{{ e.name }} · {{ e.department }} (#{{ e.id }})</option>{% endfor %}
+        </select>
+        <small>เลือกได้เฉพาะพนักงานที่ทำงานอยู่และยังไม่มีบัญชี เมื่อเชื่อมแล้วจะเปลี่ยนคนไม่ได้</small>
+      </label>
+      <a href="{{ url_for('erp.listing',section='employees') }}">＋ เพิ่มพนักงานในทะเบียน</a>
+    {% endif %}
+    {% if own %}
+      <input type="hidden" name="role" value="admin"><input type="hidden" name="is_active" value="1">
+      <p>คุณเป็นผู้ดูแลระบบ บัญชีนี้เปลี่ยนสิทธิ์หรือปิดการใช้งานตนเองไม่ได้</p>
+    {% else %}
+      <label>บทบาท
+        <select class="form-select" name="role" required>
+          {% for key,label in role_names.items() %}<option value="{{ key }}" {{ 'selected' if key == request.form.get('role',user.role if user else 'staff') }}>{{ label }} ({{ key }})</option>{% endfor %}
+        </select>
+      </label>
+      {% if user %}
+        <label>สถานะบัญชี
+          <select class="form-select" name="is_active"><option value="1" {{ 'selected' if user.is_active }}>เปิดใช้งาน</option><option value="0" {{ 'selected' if not user.is_active }}>ปิดใช้งาน</option></select>
+          <small>การเปลี่ยนสิทธิ์หรือสถานะจะออกจากระบบทุกอุปกรณ์ของบัญชีนี้</small>
+        </label>
+      {% else %}
+        <p class="muted">ระบบจะออกรหัสชั่วคราวอายุ 24 ชั่วโมงให้พนักงานตั้งรหัสของตนเอง</p>
+      {% endif %}
+    {% endif %}
+    {% if not own or not user.employee_id %}<button class="btn btn-primary" {{ 'disabled' if not user and not employees }}>{{ 'บันทึกการเปลี่ยนแปลง' if user else 'สร้างบัญชีและออกรหัส' }}</button>{% endif %}
+    {% if own %}<a href="{{ url_for('accounts.password') }}">เปลี่ยนรหัสผ่านของฉัน</a>{% endif %}
+  </form>
+  {% if user and not own and user.state not in ('disabled','inactive') %}
+    <form class="panel account-form" method="post" action="{{ url_for('accounts.reset',user_id=user.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>รีเซ็ตรหัสผ่าน</h2>
+      <label><input type="checkbox" name="confirm" value="yes" required> ยืนยันการยกเลิกรหัสเดิมและออกจากระบบทุกอุปกรณ์ของ {{ user.username }}</label>
+      <button class="btn btn-outline-danger">ออกรหัสผ่านชั่วคราวใหม่</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

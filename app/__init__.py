@@ -44,10 +44,11 @@ def create_app(test_config=None):
     init_db_app(app)
     install_security(app)
 
+    from .accounts import bp as accounts_bp
     from .auth import bp as auth_bp
     from .erp import bp as erp_bp
     from .monitoring import bp as monitoring_bp
     from .storefront import bp as storefront_bp
-    for blueprint in (auth_bp, storefront_bp, erp_bp, monitoring_bp):
+    for blueprint in (auth_bp, accounts_bp, storefront_bp, erp_bp, monitoring_bp):
         app.register_blueprint(blueprint)
     return app

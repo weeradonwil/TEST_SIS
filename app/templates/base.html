@@ -1,1 +1,113 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ title or 'Northstar ERP' }}</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous" rel="stylesheet"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet"><link href="{{ url_for('static',filename='style.css') }}" rel="stylesheet"></head><body>{% if session.get('user_id') %}<div class="layout"><aside class="sidebar"><a class="brand" href="{{ url_for('erp.dashboard') }}"><span class="brand-mark">N</span><span>Northstar<small>ERP workspace</small></span></a><div class="nav-caption">เมนูหลัก</div><nav>{% for key,label,icon in [('dashboard','ภาพรวม','▦'),('employees','พนักงาน','♙'),('products','คลังสินค้า','▣'),('customers','ลูกค้า','◎'),('orders','คำสั่งซื้อ','⇄'),('documents','เอกสาร','▤')] if key != 'employees' or session.role in ('manager','admin') %}<a class="nav-link {{ 'active' if request.path=='/'+key else '' }}" href="{{ url_for('erp.dashboard') if key=='dashboard' else url_for('erp.listing',section=key) }}"><span>{{ icon }}</span>{{ label }}</a>{% endfor %}{% if session.get('role')=='admin' %}<div class="nav-caption mt-4">ระบบ</div><a class="nav-link" href="{{ url_for('erp.listing',section='users') }}"><span>♧</span>ผู้ใช้และบทบาท</a><a class="nav-link" href="{{ url_for('erp.listing',section='activity') }}"><span>◷</span>ประวัติการใช้งาน</a>{% endif %}<a class="nav-link" href="{{ url_for('erp.quote_requests') }}"><span>▤</span>คำขอใบเสนอราคา</a></nav><div class="sidebar-foot">ข้อมูลตัวอย่าง · University demo</div></aside><main class="main"><header class="topbar"><button class="menu-toggle" id="menuToggle" aria-label="เปิดเมนู">☰</button><div class="crumb">Northstar ERP <span>/</span> {{ title or 'ภาพรวม' }}</div><div class="user-box"><span class="avatar">{{ session.get('username','U')[0]|upper }}</span><div><strong>{{ session.get('username') }}</strong><small>{{ {'admin':'ผู้ดูแลระบบ','manager':'ผู้จัดการ','staff':'พนักงาน'}.get(session.get('role'),'') }}</small></div><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary ms-2">ออกจากระบบ</button></form></div></header><div class="content">{% with messages=get_flashed_messages(with_categories=true) %}{% for cat,msg in messages %}<div class="alert alert-{{ cat }} alert-dismissible fade show">{{ msg }}<button class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}{% endwith %}{% block content %}{% endblock %}</div></main></div>{% else %}{% block public %}{% endblock %}{% endif %}<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script><script src="{{ url_for('static',filename='app.js') }}"></script></body></html>
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title or 'ภาพรวม' }} · Northstar ERP</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="{{ url_for('static',filename='style.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static',filename='workspace.css') }}" rel="stylesheet">
+</head>
+<body>
+{% macro icon(key) %}
+  {% set paths = {
+    'overview':'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+    'people':'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0 M16 4a3.5 3.5 0 0 1 0 6.5 M17 14a5 5 0 0 1 5 5v2',
+    'quote':'M4 3h16v15H9l-5 4z M8 8h8 M8 12h5',
+    'order':'M3 4h2l3 12h11l2-9H6 M10 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0 M19 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+    'stock':'M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10 M8 5l9 5',
+    'employee':'M3 6h18v15H3z M9 6V3h6v3 M3 12q9 4 18 0 M12 12v3',
+    'doc':'M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6',
+    'users':'M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 12l3 3 5-6',
+    'history':'M3 12a9 9 0 1 0 2-6L3 8 M3 3v5h5 M12 7v5l4 2',
+    'shop':'M4 12v9h16v-9 M2 9l2-6h16l2 6q-2 5-5 1-2 4-5 0-3 4-5 0-3 4-5-1z M10 21v-6h4v6',
+    'profile':'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+    'password':'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3',
+    'logout':'M10 3H4v18h6 M9 12h12l-5-5 M21 12l-5 5',
+    'down':'M6 9l6 6 6-6'
+  } %}
+  <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ paths[key] }}"/></svg>
+{% endmacro %}
+{% macro brand() %}
+  <span class="brand-mark"><img src="{{ url_for('static', filename='images/northstar-mark.png') }}" width="30" height="30" alt=""></span>
+  <span>Northstar<small>ERP workspace</small></span>
+{% endmacro %}
+{% macro nav(href, label, symbol) %}
+  {% set active = request.path == href or request.path.startswith(href + '/') %}
+  <a class="nav-link{{ ' active' if active }}" href="{{ href }}" {% if active %}aria-current="page"{% endif %}>{{ icon(symbol) }}{{ label }}</a>
+{% endmacro %}
+{% macro shop(class_name) %}
+  <a class="{{ class_name }}" href="{{ url_for('storefront.catalog') }}" target="_blank" rel="noopener noreferrer" aria-label="ไปยังหน้าร้าน (เปิดแท็บใหม่)">{{ icon('shop') }} ไปยังหน้าร้าน <span aria-hidden="true">↗</span></a>
+{% endmacro %}
+{% if session.get('user_id') %}
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('erp.dashboard') }}">{{ brand() }}</a>
+    <nav aria-label="เมนู ERP">
+      {% if g.password_required %}
+        <div class="nav-caption">บัญชีของฉัน</div>
+        {{ nav(url_for('accounts.password'), 'เปลี่ยนรหัสผ่าน', 'password') }}
+      {% else %}
+        <div class="nav-caption">เมนูหลัก</div>
+        {{ nav(url_for('erp.dashboard'), 'ภาพรวม', 'overview') }}
+        <div class="nav-caption">งานขาย</div>
+        {{ nav(url_for('erp.listing',section='customers'), 'ลูกค้า', 'people') }}
+        {{ nav(url_for('erp.quote_requests'), 'คำขอใบเสนอราคา', 'quote') }}
+        {{ nav(url_for('erp.listing',section='orders'), 'คำสั่งซื้อ', 'order') }}
+        <div class="nav-caption">การจัดการ</div>
+        {{ nav(url_for('erp.listing',section='products'), 'คลังสินค้า', 'stock') }}
+        {% if session.role in ('manager','admin') %}
+          {{ nav(url_for('erp.listing',section='employees'), 'พนักงาน', 'employee') }}
+        {% endif %}
+        {{ nav(url_for('erp.listing',section='documents'), 'เอกสาร', 'doc') }}
+        {% if session.role == 'admin' %}
+          <div class="nav-caption">ระบบ</div>
+          {{ nav(url_for('accounts.users'), 'ผู้ใช้และบทบาท', 'users') }}
+          {{ nav(url_for('erp.listing',section='activity'), 'ประวัติการใช้งาน', 'history') }}
+        {% endif %}
+      {% endif %}
+    </nav>
+    <div class="sidebar-foot">{{ shop('nav-link') }}<small>ข้อมูลตัวอย่าง · University demo</small></div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <button class="menu-toggle" id="menuToggle" aria-label="เปิดเมนู" aria-controls="sidebar" aria-expanded="false">☰</button>
+      <div class="crumb">Northstar ERP <span>/</span> {{ title or 'ภาพรวม' }}</div>
+      {{ shop('shop-shortcut') }}
+      <details class="profile-menu" id="profileMenu">
+        <summary aria-label="เมนูบัญชี {{ session.username }}">
+          <span class="avatar">{{ g.display_name[0]|upper }}</span>
+          <span class="identity"><strong>{{ g.display_name }}</strong><small>{{ role_names[session.role] }}</small></span>
+          {{ icon('down') }}
+        </summary>
+        <div class="profile-links">
+          <div class="menu-name">{{ session.username }} · {{ role_names[session.role] }}</div>
+          {% if not g.password_required %}
+            <a href="{{ url_for('accounts.profile') }}">{{ icon('profile') }}โปรไฟล์ของฉัน</a>
+          {% endif %}
+          <a href="{{ url_for('accounts.password') }}">{{ icon('password') }}เปลี่ยนรหัสผ่าน</a>
+          {{ shop('menu-shop') }}
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button>{{ icon('logout') }}ออกจากระบบ</button>
+          </form>
+        </div>
+      </details>
+    </header>
+    <div class="content">
+      {% for cat,msg in get_flashed_messages(with_categories=true) %}
+        <div role="alert" class="alert alert-{{ cat }} alert-dismissible fade show">{{ msg }}<button class="btn-close" data-bs-dismiss="alert" aria-label="ปิด"></button></div>
+      {% endfor %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% else %}
+  {% block public %}{% endblock %}
+{% endif %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
+<script src="{{ url_for('static',filename='app.js') }}"></script>
+</body>
+</html>

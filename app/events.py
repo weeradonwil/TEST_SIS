@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -37,11 +38,12 @@ def record_event(status):
         db = get_db()
         with db:
             db.execute('''INSERT INTO activity_logs
-                (event_id,timestamp,source,interaction_id,method,endpoint,event_type,status_code,actor_id,actor_role)
-                VALUES (?,?,?,?,?,?,?,?,?,?)''',
+                (event_id,timestamp,source,interaction_id,method,endpoint,event_type,status_code,actor_id,actor_role,details)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
                 (str(uuid.uuid4()), datetime.now(timezone.utc).isoformat(), 'northstar',
                  interaction, method, endpoint, event_type(status), status,
-                 g.get('actor_id'), g.get('actor_role')))
+                 g.get('actor_id'), g.get('actor_role'),
+                 json.dumps({'target_user_id': g.target_user_id}) if 'target_user_id' in g else None))
     except sqlite3.Error:
         current_app.logger.error('audit_write_failed interaction=%s event=%s status=%s',
                                  interaction, event_type(status), status)

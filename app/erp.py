@@ -58,12 +58,19 @@ def quote_request_detail(request_id):
 @bp.route('/<section>',methods=['GET','POST'])
 @login_required
 def listing(section):
-    if section not in TABLES and section not in ('documents','users','activity'): abort(404)
+    if section not in TABLES and section not in ('documents','activity'): abort(404)
     if section not in TABLES and request.method == 'POST':
         abort(405)
     if section=='documents': rows=get_db().execute('SELECT * FROM documents ORDER BY id DESC').fetchall(); return render_template('list.html',title='เอกสาร',section=section,columns=['title','document_type','status','reference','created_at'],rows=rows,fields=[],readonly=True,query='')
-    if section=='users': rows=get_db().execute('SELECT id,username,role,created_at FROM users ORDER BY id').fetchall(); return render_template('list.html',title='ผู้ใช้และบทบาท',section=section,columns=['id','username','role','created_at'],rows=rows,fields=[],readonly=True,query='')
-    if section=='activity': rows=get_db().execute('SELECT timestamp,event_type,method,endpoint,status_code,actor_role FROM activity_logs ORDER BY id DESC LIMIT 100').fetchall(); return render_template('list.html',title='ประวัติการใช้งาน',section=section,columns=['timestamp','event_type','method','endpoint','status_code','actor_role'],rows=rows,fields=[],readonly=True,query='')
+    if section == 'activity':
+        rows = get_db().execute("""SELECT timestamp,event_type,method,endpoint,status_code,actor_role,
+            COALESCE(actor_id,'–') AS actor_id,
+            CASE WHEN json_valid(details) THEN COALESCE(json_extract(details,'$.target_user_id'),'–')
+                 ELSE '–' END AS target_id
+            FROM activity_logs ORDER BY id DESC LIMIT 100""").fetchall()
+        return render_template('list.html', title='ประวัติการใช้งาน', section=section,
+            columns=['timestamp','event_type','actor_id','actor_role','target_id','method','endpoint','status_code'],
+            rows=rows, fields=[], readonly=True, query='')
     title,fields=TABLES[section]; db=get_db(); query=query_text('q', 100); col='name' if section!='orders' else 'order_no'
     page = query_text('page', 9) if 'page' in request.args else '1'
     if not positive_id(page):
@@ -106,6 +113,22 @@ def save_record(section, fields, item_id=None):
     try:
         with db:
             db.execute('BEGIN IMMEDIATE')
+            if section == 'employees' and item_id is not None:
+                linked_admin = db.execute("SELECT id FROM users WHERE employee_id=? AND role='admin'",
+                                          (item_id,)).fetchone()
+                if linked_admin and g.actor_role != 'admin':
+                    abort(403)
+                if linked_admin and values['status'] == 'inactive' and not db.execute("""
+                        SELECT 1 FROM users u LEFT JOIN employees e ON e.id=u.employee_id
+                        WHERE u.role='admin' AND u.is_active=1 AND u.temporary_until IS NULL
+                        AND (u.employee_id IS NULL OR (u.employee_id!=? AND e.status='active'))
+                        """, (item_id,)).fetchone():
+                    flash('ต้องมีผู้ดูแลระบบที่ใช้งานได้อย่างน้อยหนึ่งบัญชี', 'danger')
+                    return None
+                if values['status'] == 'inactive' and db.execute(
+                        'SELECT 1 FROM users WHERE employee_id=? AND id=?', (item_id, g.actor_id)).fetchone():
+                    flash('ไม่สามารถปิดสถานะพนักงานของตนเองได้', 'danger')
+                    return None
             if section == 'orders' and item_id is not None:
                 # Legacy manually entered orders have no lines.
                 total = db.execute('''SELECT ROUND(SUM(quantity*unit_price),2)
