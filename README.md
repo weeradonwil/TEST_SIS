@@ -2,24 +2,32 @@
 
 เว็บ ERP ตัวอย่างสำหรับบริษัทสมมติ ใช้ข้อมูลสังเคราะห์ทั้งหมด พัฒนาด้วย Python, Flask, SQLite, Bootstrap และ JavaScript
 
-## ติดตั้งและรัน
+## ติดตั้งและรันบน Windows
 
-ต้องมี Python 3.10 ขึ้นไป
+ต้องมี Python 3.10 ขึ้นไป เปิด PowerShell ที่โฟลเดอร์โปรเจกต์ `C:\Users\Admin\Desktop\SIS`
+
+### ติดตั้งครั้งแรก
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-$env:NORTHSTAR_SECRET_KEY = (python -c "import secrets; print(secrets.token_hex(32))")
-python -m flask --app run.py reset-db
+python -m flask --app run.py init-db
+python -m flask --app run.py seed-db
+```
+
+### เปิดเว็บครั้งต่อไป
+
+```powershell
+.\.venv\Scripts\Activate.ps1
 waitress-serve --listen=127.0.0.1:8080 run:app
 ```
 
-เปิด `http://127.0.0.1:8080` โดยใช้ Waitress เพื่อรันแอป ไม่ใช้ Flask development server เป็น production server. กำหนด `NORTHSTAR_DATABASE` เพื่อเปลี่ยนไฟล์ SQLite และ `NORTHSTAR_COOKIE_SECURE=1` หลังเปิด HTTPS.
+จากนั้นเปิด `http://localhost:8080` และหยุดเว็บด้วย `Ctrl+C` ใน PowerShell. ไม่ต้องรัน `reset-db` ทุกครั้ง เพราะคำสั่งนี้ลบฐานข้อมูลเดิม. ใช้ Waitress ในการรันแอป; Flask development server ไม่ใช่ production server. กำหนด `NORTHSTAR_SECRET_KEY` เป็น environment variable สำหรับ secret ที่คงที่ และตั้ง `NORTHSTAR_DATABASE` เพื่อเปลี่ยนไฟล์ SQLite. ตั้ง `NORTHSTAR_COOKIE_SECURE=1` เมื่อให้บริการผ่าน HTTPS.
 
 ## ฐานข้อมูลและบัญชีสาธิต
 
-คำสั่ง: `python -m flask --app run.py init-db`, `python -m flask --app run.py seed-db` หรือ `python -m flask --app run.py reset-db`. `seed-db` เพิ่มชุดข้อมูลสังเคราะห์อีก 50 รายการ (พนักงาน 8, สินค้า 14, ลูกค้า 12, คำสั่งซื้อ 16) และรันซ้ำได้โดยไม่สร้างรายการซ้ำ. คำสั่ง reset ลบฐานข้อมูลเดิม เหมาะสำหรับพัฒนาเท่านั้น.
+คำสั่ง: `python -m flask --app run.py init-db`, `python -m flask --app run.py seed-db` หรือ `python -m flask --app run.py reset-db`. `seed-db` เพิ่มชุดข้อมูลสังเคราะห์อีก 50 รายการ (พนักงาน 8, สินค้า 14, ลูกค้า 12, คำสั่งซื้อ 16) และรันซ้ำได้โดยไม่สร้างรายการซ้ำ. คำสั่ง reset ลบฐานข้อมูลเดิม
 
 | Role | Username | Password |
 |---|---|---|
