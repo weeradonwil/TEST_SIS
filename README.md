@@ -4,7 +4,12 @@
 
 ## ติดตั้งและรันบน Windows
 
-ต้องมี Python 3.10 ขึ้นไป เปิด PowerShell ที่โฟลเดอร์โปรเจกต์ `C:\Users\Admin\Desktop\SIS`
+ต้องติดตั้ง Git และ Python 3.10 ขึ้นไป เปิด PowerShell ในโฟลเดอร์ที่ต้องการเก็บโปรเจกต์ แล้ว clone repository:
+
+```powershell
+git clone https://github.com/weeradonwil/TEST_SIS.git
+cd TEST_SIS
+```
 
 ### ติดตั้งครั้งแรก
 
